@@ -1,0 +1,190 @@
+-- Script By PhatLee (Bản gọn hơn + Cooldown 20s cho Instant + Layout cân đối)
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+
+-- GUI
+local screenGui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+screenGui.Name = "PhatLeePetAgeLeveller"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+-- Main Frame
+local frame = Instance.new("Frame", screenGui)
+frame.Size = UDim2.new(0, 250, 0, 190)
+frame.Position = UDim2.new(0.5, -125, 0.5, -95)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+frame.Active = true
+frame.Draggable = true
+frame.Name = "PetAgeFrame"
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
+
+-- Title
+local title = Instance.new("TextLabel", frame)
+title.Text = "Pet Age Instant"
+title.Font = Enum.Font.FredokaOne
+title.TextSize = 20
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.BackgroundTransparency = 1
+title.Size = UDim2.new(1, 0, 0, 28)
+title.Position = UDim2.new(0, 0, 0, 4)
+
+-- Close Button
+local closeButton = Instance.new("TextButton", frame)
+closeButton.Text = "X"
+closeButton.Font = Enum.Font.FredokaOne
+closeButton.TextSize = 18
+closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeButton.BackgroundColor3 = Color3.fromRGB(60, 0, 0)
+closeButton.Size = UDim2.new(0, 28, 0, 28)
+closeButton.Position = UDim2.new(1, -34, 0, 4)
+Instance.new("UICorner", closeButton)
+
+closeButton.MouseButton1Click:Connect(function()
+	frame.Visible = false
+end)
+
+-- Equipped Pet Label
+local petInfo = Instance.new("TextLabel", frame)
+petInfo.Text = "Equipped Pet: [None]"
+petInfo.Font = Enum.Font.FredokaOne
+petInfo.TextSize = 16
+petInfo.TextColor3 = Color3.fromRGB(255, 255, 160)
+petInfo.BackgroundTransparency = 1
+petInfo.Position = UDim2.new(0, 12, 0, 36)
+petInfo.Size = UDim2.new(1, -24, 0, 20)
+petInfo.TextXAlignment = Enum.TextXAlignment.Left
+
+-- Function tính lại KG
+local function calculateNewKG(currentKG, currentAge, newAge)
+	local newKG = currentKG / (1 + (currentAge - 1) / 11.28)
+		+ (newAge - 1) * (currentKG / (1 + (currentAge - 1) / 11.28)) / 11.28
+	return math.floor(newKG * 100 + 0.5) / 100 -- làm tròn 2 số sau dấu phẩy
+end
+
+-- Function parse tên pet
+local function parsePetName(name)
+	local kg = tonumber(name:match("%[(%d+%.?%d*)%sKG%]"))
+	local age = tonumber(name:match("%[Age%s(%d+)%]"))
+	return kg, age
+end
+
+-- Function set lại tên pet
+local function setPetName(tool, kg, age)
+	local baseName = tool.Name:gsub("%[.-%]", ""):gsub("%s+$", "")
+	tool.Name = string.format("%s [%.2f KG] [Age %d]", baseName, kg, age)
+end
+
+-- Pet Age 50 Instant Button
+local instantCooldown = false
+local instantButton = Instance.new("TextButton", frame)
+instantButton.Text = "Pet Age 50 Instant"
+instantButton.Font = Enum.Font.FredokaOne
+instantButton.TextSize = 16
+instantButton.TextColor3 = Color3.fromRGB(40, 40, 40)
+instantButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+instantButton.Size = UDim2.new(0, 220, 0, 34)
+instantButton.Position = UDim2.new(0.5, -110, 0, 62)
+Instance.new("UICorner", instantButton)
+
+instantButton.MouseButton1Click:Connect(function()
+	if instantCooldown then return end
+	local tool = getEquippedPetTool()
+	if tool then
+		local currentKG, currentAge = parsePetName(tool.Name)
+		if currentKG and currentAge then
+			local newAge = 50
+			local newKG = calculateNewKG(currentKG, currentAge, newAge)
+			setPetName(tool, newKG, newAge)
+			petInfo.Text = "Equipped Pet: " .. tool.Name
+		end
+		instantCooldown = true
+		for t = 20, 1, -1 do
+			instantButton.Text = "Cooldown: " .. t .. "s"
+			task.wait(1)
+		end
+		instantCooldown = false
+		instantButton.Text = "Pet Age 50 Instant"
+	else
+		instantButton.Text = "No Pet Equipped!"
+		task.wait(2)
+		instantButton.Text = "Pet Age 50 Instant"
+	end
+end)
+
+-- Add +1 Age Button
+local addAgeButton = Instance.new("TextButton", frame)
+addAgeButton.Text = "Add +1 Age"
+addAgeButton.Font = Enum.Font.FredokaOne
+addAgeButton.TextSize = 16
+addAgeButton.TextColor3 = Color3.fromRGB(40, 40, 40)
+addAgeButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+addAgeButton.Size = UDim2.new(0, 220, 0, 34)
+addAgeButton.Position = UDim2.new(0.5, -110, 0, 106)
+Instance.new("UICorner", addAgeButton)
+
+addAgeButton.MouseButton1Click:Connect(function()
+	local tool = getEquippedPetTool()
+	if tool then
+		local currentKG, currentAge = parsePetName(tool.Name)
+		if currentKG and currentAge then
+			if currentAge < 100 then
+				for i = 5, 1, -1 do
+					addAgeButton.Text = "Adding +1 in " .. i .. "..."
+					task.wait(1)
+				end
+				local newAge = currentAge + 1
+				local newKG = calculateNewKG(currentKG, currentAge, newAge)
+				setPetName(tool, newKG, newAge)
+				petInfo.Text = "Equipped Pet: " .. tool.Name
+				addAgeButton.Text = "Add +1 Age"
+			else
+				addAgeButton.Text = "Max Age is 100!"
+				task.wait(2)
+				addAgeButton.Text = "Add +1 Age"
+			end
+		else
+			addAgeButton.Text = "Invalid Format!"
+			task.wait(2)
+			addAgeButton.Text = "Add +1 Age"
+		end
+	else
+		addAgeButton.Text = "No Pet Equipped!"
+		task.wait(2)
+		addAgeButton.Text = "Add +1 Age"
+	end
+end)
+
+-- Footer
+local footer = Instance.new("TextLabel", frame)
+footer.Text = "-- Script By PhatLee --"
+footer.Font = Enum.Font.FredokaOne
+footer.TextSize = 13
+footer.TextColor3 = Color3.fromRGB(180, 180, 180)
+footer.BackgroundTransparency = 1
+footer.Size = UDim2.new(1, 0, 0, 18)
+footer.Position = UDim2.new(0, 0, 1, -26)
+
+-- Function to get equipped pet tool
+function getEquippedPetTool()
+	character = player.Character or player.CharacterAdded:Wait()
+	for _, child in pairs(character:GetChildren()) do
+		if child:IsA("Tool") and child.Name:find("KG") and child.Name:find("Age") then
+			return child
+		end
+	end
+	return nil
+end
+
+-- Auto refresh
+task.spawn(function()
+	while true do
+		local pet = getEquippedPetTool()
+		if pet then
+			petInfo.Text = "Equipped Pet: " .. pet.Name
+		else
+			petInfo.Text = "Equipped Pet: [None]"
+		end
+		task.wait(1)
+	end
+end)
